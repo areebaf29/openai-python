@@ -59,8 +59,17 @@ async def test_terminal_result(resource: PollResource) -> None:
 
 @pytest.mark.parametrize(
     ("interval", "headers", "seconds"),
-    [(omit, {}, 1.0), (omit, {"openai-poll-after-ms": "2000"}, 2.0), (250, {"openai-poll-after-ms": "2000"}, 0.25)],
-    ids=["default", "server-hint", "explicit"],
+    [
+        (omit, {}, 1.0),
+        (omit, {"openai-poll-after-ms": "2000"}, 2.0),
+        (250, {"openai-poll-after-ms": "2000"}, 0.25),
+        (omit, {"openai-poll-after-ms": "0"}, 0.0),
+        (omit, {"openai-poll-after-ms": "-1"}, 1.0),
+        (omit, {"openai-poll-after-ms": "2147483647"}, 2147483.647),
+        (omit, {"openai-poll-after-ms": "2147483648"}, 1.0),
+        (omit, {"openai-poll-after-ms": "1.5"}, 1.0),
+    ],
+    ids=["default", "server-hint", "explicit", "zero-hint", "negative-hint", "max-hint", "hint-past-timer-range", "non-integer-hint"],
 )
 async def test_poll_interval_and_headers(
     resource: PollResource, interval: int | Omit, headers: dict[str, str], seconds: float
@@ -83,6 +92,15 @@ async def test_poll_interval_and_headers(
             == [mock.call(ITEM_ID, vector_store_id=VECTOR_STORE_ID, extra_headers=expected_headers)] * 2
         )
         sleep.assert_called_once_with(seconds)
+
+
+def test_parse_poll_interval_ms_tolerates_unusable_hints() -> None:
+    from openai._utils._polling import DEFAULT_POLL_INTERVAL_MS, parse_poll_interval_ms
+
+    assert parse_poll_interval_ms({"openai-poll-after-ms": " 2000 "}) == 2000
+    assert parse_poll_interval_ms({"openai-poll-after-ms": ""}) == DEFAULT_POLL_INTERVAL_MS
+    assert parse_poll_interval_ms({"openai-poll-after-ms": "later"}) == DEFAULT_POLL_INTERVAL_MS
+    assert parse_poll_interval_ms({}, default_ms=5000) == 5000
 
 
 async def test_retrieve_error_propagates(resource: PollResource) -> None:
