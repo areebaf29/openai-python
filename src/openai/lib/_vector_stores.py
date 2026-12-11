@@ -12,6 +12,7 @@ import sniffio
 
 from .._types import Body, Omit, Query, Headers, NotGiven, FileTypes, SequenceNotStr, omit, not_given
 from .._utils import is_given
+from .._utils._polling import parse_poll_interval_ms
 from ..types.file_object import FileObject
 from ..types.vector_stores import file_batch_create_params
 from ..types.file_chunking_strategy_param import FileChunkingStrategyParam
@@ -25,10 +26,7 @@ if TYPE_CHECKING:
 
 def _get_poll_interval_ms(headers: Mapping[str, str]) -> int:
     """Use the server hint or the existing one-second default."""
-    from_header = headers.get("openai-poll-after-ms")
-    if from_header is not None:
-        return int(from_header)
-    return 1000
+    return parse_poll_interval_ms(headers)
 
 
 def validate_max_wait_seconds(max_wait_seconds: float | Omit) -> None:
