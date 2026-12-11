@@ -23,6 +23,7 @@ from ..types import (
 from .._files import deepcopy_with_paths
 from .._types import Body, Omit, Query, Headers, NotGiven, FileTypes, omit, not_given
 from .._utils import is_given, extract_files, path_template, maybe_transform, async_maybe_transform
+from .._utils._polling import parse_poll_interval_ms
 from .._compat import cached_property
 from .._resource import SyncAPIResource, AsyncAPIResource
 from .._response import (
@@ -615,11 +616,7 @@ class Videos(SyncAPIResource):
             video = response.parse()
             if video.status == "in_progress" or video.status == "queued":
                 if not is_given(poll_interval_ms):
-                    from_header = response.headers.get("openai-poll-after-ms")
-                    if from_header is not None:
-                        poll_interval_ms = int(from_header)
-                    else:
-                        poll_interval_ms = 1000
+                    poll_interval_ms = parse_poll_interval_ms(response.headers)
 
                 self._sleep(poll_interval_ms / 1000)
             elif video.status == "completed" or video.status == "failed":
@@ -1202,11 +1199,7 @@ class AsyncVideos(AsyncAPIResource):
             video = response.parse()
             if video.status == "in_progress" or video.status == "queued":
                 if not is_given(poll_interval_ms):
-                    from_header = response.headers.get("openai-poll-after-ms")
-                    if from_header is not None:
-                        poll_interval_ms = int(from_header)
-                    else:
-                        poll_interval_ms = 1000
+                    poll_interval_ms = parse_poll_interval_ms(response.headers)
 
                 await self._sleep(poll_interval_ms / 1000)
             elif video.status == "completed" or video.status == "failed":
